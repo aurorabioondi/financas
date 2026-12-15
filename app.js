@@ -220,10 +220,9 @@ function telaOla() {
   return `<div class="screen intro"><div style="height:100%;padding:var(--topo) 25px var(--base);display:flex;flex-direction:column">
 <div class="in" aria-hidden="true" style="width:60px;height:60px;border-radius:23px;background:#282828;color:#FFFFFF;display:flex;align-items:center;justify-content:center">${SVG.logo}</div>
 <div style="flex:1"></div>
-<h1 class="in" style="margin:0 0 40px;font-size:51px;line-height:1.15;font-weight:300;letter-spacing:-0.01em;animation-delay:100ms">Olá,<br>bora cuidar da sua vida financeira?</h1>
+<h1 class="in" style="margin:0 0 48px;font-size:51px;line-height:1.15;font-weight:300;letter-spacing:-0.01em;animation-delay:100ms">Olá,<br>bora cuidar da sua vida financeira?</h1>
 <div class="in" style="margin:0 -4px;animation-delay:200ms">
-<a href="#/entrar?modo=criar" class="btn press">Criar minha conta</a>
-<a href="#/entrar" class="btn-link" style="text-align:center;line-height:44px">Já tenho conta</a>
+<a href="#/personalizar?inicio=1" class="btn press">Personalizar meu app</a>
 </div></div></div>`;
 }
 
@@ -237,13 +236,14 @@ function telaEntrar(p) {
     !esqueci && `<div class="field"><label for="senha">Senha</label><input id="senha" data-field="senha" type="password" autocomplete="${criar ? 'new-password' : 'current-password'}" value="${esc(f.senha || '')}" placeholder="${criar ? 'Mínimo de 6 caracteres' : ''}"></div>`
   ].filter(Boolean).join('');
   return `<div class="screen intro"><div class="scroll" style="padding-bottom:calc(110px + env(safe-area-inset-bottom))">
-<div class="head">${voltar(esqueci ? '#/entrar' : '#/ola', 'cinza')}
+<div class="head">${voltar(esqueci ? '#/entrar' : criar ? '#/personalizar?inicio=1' : '#/ola')}
 <p class="eyebrow" style="margin-top:16px">${criar ? 'Bem-vindo' : esqueci ? 'Sem problema' : 'Bem-vindo de volta'}</p>
 <h1 style="margin-top:8px;font-size:34px;line-height:1.15;font-weight:300">${titulo}</h1></div>
 <form id="form-auth" class="card" style="margin-top:40px;padding:4px 25px" novalidate>${campos}<button type="submit" hidden></button></form>
 ${S.erro ? `<p class="erro" role="alert" style="padding:0 4px">${esc(S.erro)}</p>` : ''}
 ${f.aviso ? `<p class="aviso" role="status">${esc(f.aviso)}</p>` : ''}
-${!criar && !esqueci ? `<button type="button" class="btn-link" data-act="ir" data-href="#/entrar?modo=esqueci">Esqueci minha senha</button>` : ''}
+${criar ? `<button type="button" class="btn-link" data-act="ir" data-href="#/entrar">Já tenho conta</button>` : ''}
+${!criar && !esqueci ? `<button type="button" class="btn-link" data-act="ir" data-href="#/entrar?modo=esqueci">Esqueci minha senha</button><button type="button" class="btn-link" style="margin-top:0" data-act="ir" data-href="#/entrar?modo=criar">Criar conta</button>` : ''}
 ${S.db.modo === 'local' ? `<p class="aviso">Modo de teste: o login ainda não está ligado ao banco de dados, então os dados ficam só neste aparelho.</p>` : ''}
 </div>
 <div class="bottom-cta"><button type="button" class="btn press" data-act="auth" data-modo="${criar ? 'criar' : esqueci ? 'esqueci' : 'entrar'}" ${S.enviando ? 'disabled' : ''}>${S.enviando ? 'Aguarde…' : criar ? 'Criar conta' : esqueci ? 'Enviar link' : 'Entrar'}</button></div></div>`;
@@ -266,9 +266,8 @@ function telaPersonalizar(p) {
   const tiles = todas.map((c) => `<button type="button" class="tile" aria-pressed="${f.cats.includes(c)}" data-act="cat-toggle" data-cat="${esc(c)}">
 <span class="tic">${icone(c, 18)}</span><span>${esc(c)}</span>${SVG.ok}</button>`).join('');
   return `<div class="screen intro"><div class="scroll" style="padding-bottom:calc(120px + env(safe-area-inset-bottom))">
-<div class="head">${inicio ? '' : voltar('#/conta', 'cinza')}
-<p class="eyebrow" style="margin-top:${inicio ? 0 : 16}px">Personalizar</p>
-<h1 style="margin-top:8px;font-size:34px;line-height:1.15;font-weight:300">Quais categorias<br>você usa?</h1>
+<div class="head">${voltar(inicio ? '#/ola' : '#/conta')}
+<h1 style="margin-top:40px;font-size:34px;line-height:1.15;font-weight:300">Quais categorias<br>você usa?</h1>
 <p style="margin-top:12px;font-size:15px;line-height:1.4;font-weight:300" class="muted">Escolha as que fazem sentido pra você.</p></div>
 <div style="margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px">${tiles}</div>
 ${f.criando ? `<div class="card" style="margin-top:13px;padding:8px 8px 8px 20px;display:flex;align-items:center;gap:8px">
@@ -277,7 +276,7 @@ ${f.criando ? `<div class="card" style="margin-top:13px;padding:8px 8px 8px 20px
 <button type="button" class="press" data-act="cat-add" style="height:44px;padding:0 16px;border:0;border-radius:17px;background:var(--azul);font-size:13px;cursor:pointer">Adicionar</button></div>`
     : `<button type="button" class="btn-link" style="margin-top:18px" data-act="cat-criar">+ Criar categoria</button>`}
 </div>
-<div class="bottom-cta"><button type="button" class="btn press" data-act="cats-salvar" ${n ? '' : 'disabled'}>${inicio ? (n ? 'Começar a usar · ' + n + (n === 1 ? ' categoria' : ' categorias') : 'Escolha ao menos uma') : 'Salvar categorias'}</button></div></div>`;
+<div class="bottom-cta"><button type="button" class="btn press" data-act="cats-salvar" ${n ? '' : 'disabled'}>${n ? (inicio ? 'Começar a usar' : 'Salvar categorias') : 'Escolha ao menos uma'}</button></div></div>`;
 }
 
 function telaInicio() {
@@ -340,7 +339,7 @@ ${r.recebido_em ? `<button type="button" data-act="nao-pago" data-id="${r.id}" s
 <div class="head-row"><div><p class="eyebrow">${cap(MESES[m - 1])} ${y}</p><h1 class="title">Recebimentos</h1></div>
 <a href="#/novo?tipo=receber" class="icon-btn azul press" aria-label="Adicionar recebimento">${SVG.mais}</a></div>
 <section style="margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px">
-<div class="card-dark" style="height:112px;padding:18px 25px;display:flex;flex-direction:column;justify-content:space-between"><p class="label-sm">Recebido no mês</p><p style="font-size:21px;line-height:1.2;white-space:nowrap">${oculto(brl(totRec))}</p></div>
+<div class="card-dark" style="height:112px;padding:18px 25px;display:flex;flex-direction:column;justify-content:space-between"><p class="label-sm">Recebido</p><p style="font-size:21px;line-height:1.2;white-space:nowrap">${oculto(brl(totRec))}</p></div>
 <div class="card" style="height:112px;padding:18px 25px;display:flex;flex-direction:column;justify-content:space-between"><p class="label-sm">A receber</p><p style="font-size:21px;line-height:1.2;white-space:nowrap">${oculto(brl(totPend))}</p></div></section>
 <div class="tabs" role="tablist" aria-label="Status" style="margin-top:13px">
 <button type="button" role="tab" aria-selected="${aba === 'pendente'}" data-act="aba" data-aba="pendente">A receber (${pend.length})</button>
@@ -521,6 +520,7 @@ ${S.db.modo === 'local' ? `<p class="aviso">Modo de teste: os dados estão salvo
 /* ---------- render ---------- */
 function protegerRota(r) {
   const livres = ['ola', 'entrar'];
+  if (!S.sessao && r.nome === 'personalizar') return null;
   if (S.recuperando) return r.nome === 'nova-senha' ? null : '#/nova-senha';
   if (!S.sessao) return livres.includes(r.nome) ? null : '#/ola';
   if (livres.includes(r.nome)) return '#/inicio';
@@ -538,7 +538,7 @@ function render() {
   if (S.formChave !== chave) {
     S.formChave = chave; S.erro = '';
     if (r.nome === 'novo') S.form = iniciarForm(r.p);
-    else if (r.nome === 'personalizar') S.form = { cats: (S.perfil?.categorias?.length ? S.perfil.categorias : CATS_INICIAIS).slice(), extras: [], criando: false };
+    else if (r.nome === 'personalizar') S.form = { cats: (S.perfil?.categorias?.length ? S.perfil.categorias : catsPendentes() || CATS_INICIAIS).slice(), extras: [], criando: false };
     else if (r.nome === 'conta') S.form = { nome: S.perfil?.nome || '' };
     else if (r.nome === 'entrar') S.form = { email: S.form.email || '', nome: '', senha: '' };
     else S.form = {};
@@ -578,10 +578,16 @@ const traduzErro = (e) => {
   return 'Algo deu errado: ' + m;
 };
 
+function catsPendentes() { try { const c = JSON.parse(localStorage.getItem('fin-cats-pendentes')); return Array.isArray(c) && c.length ? c : null; } catch { return null; } }
 async function aposLogin(sessao) {
   S.sessao = sessao;
   const dados = await S.db.carregar(sessao.user);
   Object.assign(S, dados);
+  const pend = catsPendentes();
+  if (pend && !S.perfil?.categorias?.length) {
+    S.perfil = { ...S.perfil, categorias: pend };
+    try { await S.db.salvarPerfil(S.perfil); localStorage.removeItem('fin-cats-pendentes'); } catch (e) { console.error(e); }
+  } else if (pend) localStorage.removeItem('fin-cats-pendentes');
 }
 
 const ACOES = {
@@ -608,6 +614,7 @@ const ACOES = {
   },
   'cats-salvar': async () => {
     const inicio = rota().p.inicio === '1';
+    if (!S.sessao) { localStorage.setItem('fin-cats-pendentes', JSON.stringify(S.form.cats)); ir('#/entrar?modo=criar'); return; }
     const p = { ...S.perfil, categorias: S.form.cats.slice() };
     const antes = S.perfil; S.perfil = p;
     try { await S.db.salvarPerfil(p); } catch (e) { console.error(e); S.perfil = antes; toast('Não foi possível salvar. Verifique a internet.'); return; }

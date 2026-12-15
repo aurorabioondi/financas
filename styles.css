@@ -23,6 +23,7 @@ body{font-family:'Noto Sans App','Noto Sans',system-ui,sans-serif;font-variant-n
 a{color:inherit;text-decoration:none}
 button,input,textarea{font-family:inherit;color:inherit}
 input::placeholder,textarea::placeholder{color:#B5B5B5}
+#valor::placeholder{color:#C4C4C4}
 p,h1,h2{margin:0}
 
 #app{max-width:440px;margin:0 auto;height:100%;position:relative}
@@ -80,7 +81,7 @@ p,h1,h2{margin:0}
 .field input,.field textarea{margin-top:4px;width:100%;border:0;padding:2px 0;font-size:16px;outline:none;background:transparent;line-height:1.36;resize:none;min-height:24px}
 .field input[type="date"]{-webkit-appearance:none;appearance:none;display:block}
 
-.btn{display:flex;align-items:center;justify-content:center;width:100%;height:60px;border:0;border-radius:23px;font-size:15px;cursor:pointer;background:var(--azul);color:var(--preto)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:60px;border:0;border-radius:23px;font-size:15px;cursor:pointer;background:var(--texto);color:#FFFFFF}
 .btn.escuro{background:var(--preto);color:#FFFFFF}
 .btn[disabled]{opacity:.5}
 .btn-link{display:block;margin:12px auto 0;height:44px;border:0;background:none;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
