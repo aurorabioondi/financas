@@ -96,7 +96,8 @@ function backendLocal() {
 
 async function backendSupabase() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+  try { Object.keys(localStorage).filter((k) => k.startsWith('sb-')).forEach((k) => localStorage.removeItem(k)); } catch {} // login não fica guardado no aparelho
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const volta = location.origin + location.pathname;
   return {
@@ -248,7 +249,7 @@ function telaEntrar(p) {
   const titulo = criar ? 'Criar conta' : esqueci ? 'Recuperar senha' : 'Entrar';
   const campos = [
     criar && `<div class="field"><label for="nome">Seu nome</label><input id="nome" data-field="nome" autocomplete="given-name" value="${esc(f.nome || '')}" placeholder="Como quer ser chamado"></div>`,
-    `<div class="field"><label for="email">E-mail</label><input id="email" data-field="email" type="email" inputmode="email" autocomplete="email" value="${esc(f.email || '')}" placeholder="voce@email.com"></div>`,
+    `<div class="field"><label for="email">E-mail</label><input id="email" data-field="email" type="email" inputmode="email" autocomplete="${criar ? 'email' : 'username'}" value="${esc(f.email || '')}" placeholder="voce@email.com"></div>`,
     !esqueci && `<div class="field"><label for="senha">Senha</label><input id="senha" data-field="senha" type="password" autocomplete="${criar ? 'new-password' : 'current-password'}" value="${esc(f.senha || '')}" placeholder="${criar ? 'Mínimo de 6 caracteres' : ''}"></div>`
   ].filter(Boolean).join('');
   return `<div class="screen intro"><div class="scroll" style="padding-bottom:calc(110px + env(safe-area-inset-bottom))">
@@ -557,7 +558,7 @@ function protegerRota(r) {
   const livres = ['ola', 'entrar'];
   if (!S.sessao && r.nome === 'personalizar') return null;
   if (S.recuperando) return r.nome === 'nova-senha' ? null : '#/nova-senha';
-  if (!S.sessao) return livres.includes(r.nome) ? null : '#/ola';
+  if (!S.sessao) return livres.includes(r.nome) ? null : (ultimoEmail() ? '#/entrar' : '#/ola');
   if (livres.includes(r.nome)) return '#/inicio';
   if (!S.perfil?.categorias?.length && !(r.nome === 'personalizar')) return '#/personalizar?inicio=1';
   return null;
@@ -575,7 +576,7 @@ function render() {
     if (r.nome === 'novo') S.form = iniciarForm(r.p);
     else if (r.nome === 'personalizar') S.form = { cats: (S.perfil?.categorias?.length ? S.perfil.categorias : catsPendentes() || CATS_INICIAIS).slice(), extras: [], criando: false };
     else if (r.nome === 'conta') S.form = { nome: S.perfil?.nome || '' };
-    else if (r.nome === 'entrar') S.form = { email: S.form.email || '', nome: '', senha: '' };
+    else if (r.nome === 'entrar') S.form = { email: S.form.email || (r.p.modo ? '' : ultimoEmail()), nome: '', senha: '', aviso: S.form.aviso || '' };
     else S.form = {};
   }
   const mesmaTela = ultimaRota === chave;
@@ -613,6 +614,20 @@ const traduzErro = (e) => {
   return 'Algo deu errado: ' + m;
 };
 
+const ultimoEmail = () => { try { return localStorage.getItem('fin-ultimo-email') || ''; } catch { return ''; } };
+const lembrarEmail = (e) => { try { localStorage.setItem('fin-ultimo-email', e); } catch {} };
+function bloquear() {
+  if (!S.sessao || S.db?.modo !== 'supabase') return;
+  S.sessao = null; S.perfil = null; S.gastos = []; S.fixos = []; S.receb = [];
+  S.db.sair().catch(() => {});
+  S.formChave = null; S.form = {};
+  location.replace('#/entrar');
+}
+let saiuEm = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saiuEm = Date.now();
+  else if (saiuEm && Date.now() - saiuEm > 15000) bloquear();
+});
 function catsPendentes() { try { const c = JSON.parse(localStorage.getItem('fin-cats-pendentes')); return Array.isArray(c) && c.length ? c : null; } catch { return null; } }
 async function aposLogin(sessao) {
   S.sessao = sessao;
@@ -672,7 +687,7 @@ const ACOES = {
       if (modo === 'esqueci') { await S.db.recuperarSenha(email); f.aviso = 'Se existir uma conta com esse e-mail, enviamos um link para criar uma senha nova.'; }
       else {
         const res = modo === 'criar' ? await S.db.criarConta(f.nome.trim(), email, f.senha) : await S.db.entrar(email, f.senha);
-        if (res?.session) { await aposLogin(res.session); S.enviando = false; location.replace('#/inicio'); return; }
+        if (res?.session) { lembrarEmail(email); await aposLogin(res.session); S.enviando = false; location.replace('#/inicio'); return; }
         f.aviso = 'Conta criada! Enviamos um link de confirmação para ' + email + '. Confirme e depois entre por aqui.';
         f.senha = '';
       }
