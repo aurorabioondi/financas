@@ -1,6 +1,9 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 const HASH_INICIAL = location.hash; // lido antes do Supabase limpar o endereço
+const BUSCA_INICIAL = location.search;
+const LINK_COM_ERRO = /error_code=|error_description=/.test(HASH_INICIAL + BUSCA_INICIAL);
+const LINK_DE_CONFIRMACAO = /type=signup|type=email|type=magiclink/.test(HASH_INICIAL) || /[?&]code=/.test(BUSCA_INICIAL);
 
 /* ---------- utilidades ---------- */
 const pad = (n) => String(n).padStart(2, '0');
@@ -93,7 +96,7 @@ function backendLocal() {
 
 async function backendSupabase() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const volta = location.origin + location.pathname;
   return {
@@ -714,12 +717,23 @@ async function iniciar() {
     if (ev === 'PASSWORD_RECOVERY') { S.recuperando = true; S.sessao = sessao; location.replace('#/nova-senha'); render(); }
     else if (ev === 'SIGNED_OUT') { S.sessao = null; render(); }
   });
+  let falhouLink = LINK_COM_ERRO;
   try {
     const sessao = await S.db.sessao();
     if (sessao) await aposLogin(sessao);
-  } catch (e) { console.error(e); toast('Não foi possível carregar seus dados. Verifique a internet.'); }
+    else if (LINK_DE_CONFIRMACAO) falhouLink = true;
+  } catch (e) {
+    console.error(e);
+    if (LINK_DE_CONFIRMACAO || LINK_COM_ERRO) falhouLink = true;
+    else toast('Não foi possível carregar seus dados. Verifique a internet.');
+  }
   S.carregado = true;
-  if (/access_token|type=|error=/.test(location.hash)) history.replaceState(null, '', location.pathname + (S.recuperando ? '#/nova-senha' : '#/inicio'));
+  if (falhouLink && !S.sessao) {
+    history.replaceState(null, '', location.pathname + '#/entrar');
+    S.formChave = '#/entrar'; S.form = { email: '', senha: '', aviso: 'Seu e-mail foi confirmado ou o link já foi usado. Agora é só entrar com seu e-mail e senha.' };
+  } else if (/access_token|type=|error=/.test(location.hash) || BUSCA_INICIAL) {
+    history.replaceState(null, '', location.pathname + (S.recuperando ? '#/nova-senha' : '#/inicio'));
+  }
   render();
 }
 iniciar();
