@@ -82,6 +82,7 @@ p,h1,h2{margin:0}
 .field input[type="date"]{-webkit-appearance:none;appearance:none;display:block}
 
 .btn{display:flex;align-items:center;justify-content:center;width:100%;height:60px;border:0;border-radius:23px;font-size:15px;cursor:pointer;background:var(--texto);color:#FFFFFF}
+.btn.azul{background:var(--azul);color:var(--preto)}
 .btn.escuro{background:var(--preto);color:#FFFFFF}
 .btn[disabled]{opacity:.5}
 .btn-link{display:block;margin:12px auto 0;height:44px;border:0;background:none;font-size:15px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}

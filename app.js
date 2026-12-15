@@ -222,7 +222,8 @@ function telaOla() {
 <div style="flex:1"></div>
 <h1 class="in" style="margin:0 0 48px;font-size:51px;line-height:1.15;font-weight:300;letter-spacing:-0.01em;animation-delay:100ms">Olá,<br>bora cuidar da sua vida financeira?</h1>
 <div class="in" style="margin:0 -4px;animation-delay:200ms">
-<a href="#/personalizar?inicio=1" class="btn press">Personalizar meu app</a>
+<a href="#/personalizar?inicio=1" class="btn azul press">Personalizar meu app</a>
+<a href="#/entrar" class="btn-link" style="margin-top:4px;text-align:center;line-height:44px">Já tenho conta</a>
 </div></div></div>`;
 }
 
@@ -264,12 +265,12 @@ function telaPersonalizar(p) {
   const n = f.cats.length;
   const inicio = p.inicio === '1';
   const tiles = todas.map((c) => `<button type="button" class="tile" aria-pressed="${f.cats.includes(c)}" data-act="cat-toggle" data-cat="${esc(c)}">
-<span class="tic">${icone(c, 18)}</span><span>${esc(c)}</span>${SVG.ok}</button>`).join('');
+<span class="tic">${icone(c, 18)}</span><span>${esc(c)}</span></button>`).join('');
   return `<div class="screen intro"><div class="scroll" style="padding-bottom:calc(120px + env(safe-area-inset-bottom))">
 <div class="head">${voltar(inicio ? '#/ola' : '#/conta')}
-<h1 style="margin-top:40px;font-size:34px;line-height:1.15;font-weight:300">Quais categorias<br>você usa?</h1>
+<h1 style="margin-top:36px;font-size:34px;line-height:1.15;font-weight:300">Quais categorias<br>você usa?</h1>
 <p style="margin-top:12px;font-size:15px;line-height:1.4;font-weight:300" class="muted">Escolha as que fazem sentido pra você.</p></div>
-<div style="margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px">${tiles}</div>
+<div style="margin-top:48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px">${tiles}</div>
 ${f.criando ? `<div class="card" style="margin-top:13px;padding:8px 8px 8px 20px;display:flex;align-items:center;gap:8px">
 <label for="novaCat" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Nome da categoria</label>
 <input id="novaCat" data-field="novaCat" placeholder="Nome da categoria" maxlength="24" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font-size:16px">
