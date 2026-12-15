@@ -60,5 +60,9 @@ create policy "dono" on public.gastos for all using (auth.uid() = user_id) with 
 create policy "dono" on public.fixos for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "dono" on public.recebimentos for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- Novos projetos do Supabase não liberam tabelas novas automaticamente: libera só para quem está logado.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.perfis, public.gastos, public.fixos, public.recebimentos to authenticated;
+
 create index if not exists gastos_user_data on public.gastos (user_id, data);
 create index if not exists recebimentos_user on public.recebimentos (user_id, vencimento);

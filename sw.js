@@ -1,5 +1,5 @@
 // Troque a versão sempre que publicar uma mudança, para o celular buscar os arquivos novos.
-const VERSAO = 'financas-v5';
+const VERSAO = 'financas-v6';
 const ARQUIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'fonts/noto-sans-300.woff2', 'fonts/noto-sans-400.woff2', 'fonts/noto-sans-500.woff2',
   'icons/icon-192.png', 'icons/apple-touch-icon.png'];

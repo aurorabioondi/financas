@@ -121,7 +121,7 @@ async function backendSupabase() {
     },
     async salvar(t, row) { return ok(await sb.from(TABELAS[t]).upsert(row).select().single()); },
     async excluir(t, id) { ok(await sb.from(TABELAS[t]).delete().eq('id', id)); },
-    async salvarPerfil(p) { ok(await sb.from('perfis').upsert({ id: p.id, nome: p.nome, categorias: p.categorias })); }
+    async salvarPerfil(p) { const id = p.id || (await sb.auth.getUser()).data?.user?.id; ok(await sb.from('perfis').upsert({ id, nome: p.nome || '', categorias: p.categorias || [] })); }
   };
 }
 
