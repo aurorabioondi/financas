@@ -142,6 +142,7 @@ function ocorrencia(f, y, m) {
   const passo = { mensal: 1, trimestral: 3, anual: 12 }[f.freq] || 1;
   if (dif % passo) return null;
   const d = y + '-' + pad(m) + '-' + pad(Math.min(f.dia, diasNoMes(y, m)));
+  if (d < f.inicio) return null;
   if (f.fim && d > f.fim) return null;
   return d;
 }
@@ -152,9 +153,20 @@ function proximaOcorrencia(f) {
 }
 function lancamentosDoMes(y, m, futuros = false) {
   const chave = y + '-' + pad(m); const h = hoje(); const out = [];
-  for (const g of S.gastos) if (g.data.slice(0, 7) === chave) out.push({ nome: g.descricao, cat: g.categoria, data: g.data, v: Number(g.valor), href: '#/novo?gasto=' + g.id });
+  for (const g of S.gastos) {
+    const n = Number(g.parcelas) || 1;
+    if (n === 1) { if (g.data.slice(0, 7) === chave) out.push({ nome: g.descricao, cat: g.categoria, data: g.data, v: Number(g.valor), href: '#/novo?gasto=' + g.id }); continue; }
+    const [gy, gm, gd] = g.data.split('-').map(Number);
+    const k = (y - gy) * 12 + (m - gm);
+    if (k < 0 || k >= n) continue;
+    out.push({ nome: g.descricao, cat: g.categoria, data: y + '-' + pad(m) + '-' + pad(Math.min(gd, diasNoMes(y, m))), v: valorParcela(Number(g.valor), n, k), parcela: (k + 1) + '/' + n, href: '#/novo?gasto=' + g.id });
+  }
   for (const f of S.fixos) { const d = ocorrencia(f, y, m); if (d && (futuros || d <= h)) out.push({ nome: f.descricao, cat: f.categoria, data: d, v: Number(f.valor), href: '#/novo?fixo=' + f.id }); }
   return out.sort((a, b) => b.data.localeCompare(a.data) || a.nome.localeCompare(b.nome));
+}
+function valorParcela(total, n, k) {
+  const base = Math.floor((total * 100) / n) / 100;
+  return k === n - 1 ? Math.round((total - base * (n - 1)) * 100) / 100 : base;
 }
 const soma = (l) => l.reduce((a, x) => a + x.v, 0);
 const mesAtual = () => { const n = new Date(); return [n.getFullYear(), n.getMonth() + 1]; };
@@ -212,7 +224,7 @@ ${it('fixos', '#/fixos', 'Fixos', 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 4a5 5 
 }
 const linha = (x) => `<a class="row" href="${x.href}">
 <div class="ic">${icone(x.cat)}</div>
-<div class="tx"><p class="nome">${esc(x.nome)}</p><p class="sub">${esc(x.cat)} · ${quando(x.data)}</p></div>
+<div class="tx"><p class="nome">${esc(x.nome)}</p><p class="sub">${esc(x.cat)} · ${quando(x.data)}${x.parcela ? ' · ' + x.parcela : ''}</p></div>
 <p class="val">${S.ui.oculto ? 'R$ ••••' : brl(x.v)}</p></a>`;
 const oculto = (s) => (S.ui.oculto ? '••••••' : s);
 
@@ -440,17 +452,28 @@ function telaFixos() {
 
 function iniciarForm(p) {
   const h = hoje();
-  const base = { tipo: p.tipo === 'receber' ? 'receber' : 'gasto', valor: '', desc: '', data: h, cat: categoriasDoPerfil()[0], fixo: false, dia: String(new Date().getDate()), freq: 'mensal', fimModo: 'sem', fimData: '', lembrete: true, cliente: '', servico: '', venc: h, descr: '', forma: 'Pix', id: null, origem: null };
-  if (p.gasto) { const g = S.gastos.find((x) => x.id === p.gasto); if (g) Object.assign(base, { id: g.id, origem: 'gasto', valor: valorParaCampo(g.valor), desc: g.descricao, data: g.data, cat: g.categoria }); }
+  const base = { tipo: p.tipo === 'receber' ? 'receber' : 'gasto', valor: '', desc: '', data: h, cat: categoriasDoPerfil()[0], fixo: false, dia: String(new Date().getDate()), inicioData: h, parcelas: 1, freq: 'mensal', fimModo: 'sem', fimData: '', lembrete: true, cliente: '', servico: '', venc: h, descr: '', forma: 'Pix', id: null, origem: null };
+  if (p.gasto) { const g = S.gastos.find((x) => x.id === p.gasto); if (g) Object.assign(base, { id: g.id, origem: 'gasto', valor: valorParaCampo(g.valor), desc: g.descricao, data: g.data, cat: g.categoria, parcelas: Number(g.parcelas) || 1 }); }
   if (p.fixo) {
     base.fixo = true;
     const f = S.fixos.find((x) => x.id === p.fixo);
-    if (f) Object.assign(base, { id: f.id, origem: 'fixo', valor: valorParaCampo(f.valor), desc: f.descricao, cat: f.categoria, dia: String(f.dia), freq: f.freq, fimModo: f.fim ? 'data' : 'sem', fimData: f.fim || '', lembrete: f.lembrete, inicio: f.inicio });
+    if (f) Object.assign(base, { id: f.id, origem: 'fixo', valor: valorParaCampo(f.valor), desc: f.descricao, cat: f.categoria, dia: String(f.dia), inicioData: f.inicio, freq: f.freq, fimModo: f.fim ? 'data' : 'sem', fimData: f.fim || '', lembrete: f.lembrete, inicio: f.inicio });
   }
   if (p.receb) { const r = S.receb.find((x) => x.id === p.receb); if (r) Object.assign(base, { tipo: 'receber', id: r.id, origem: 'receb', valor: valorParaCampo(r.valor), cliente: r.cliente, servico: r.servico, venc: r.vencimento, descr: r.descricao, forma: r.forma, recebido_em: r.recebido_em }); }
   return base;
 }
 
+function infoParcelas(f) {
+  const n = Number(f.parcelas) || 1; const v = parseValor(f.valor);
+  if (n === 1) return 'À vista';
+  return v > 0 ? n + 'x de ' + brl(valorParcela(v, n, 0)) : 'Valor acima é o total';
+}
+function infoFixo(f) {
+  if (!f.inicioData) return '';
+  const [, M, D] = f.inicioData.split('-').map(Number);
+  const quandoTxt = { mensal: 'todo dia ' + D, trimestral: 'a cada 3 meses, dia ' + D, anual: 'todo ano em ' + pad(D) + '/' + pad(M) }[f.freq] || '';
+  return 'Conta a partir de ' + dataCurta(f.inicioData) + ', ' + quandoTxt + '. Só entra no gasto do mês quando a data chega.';
+}
 function telaNovo(p) {
   const f = S.form; const gasto = f.tipo === 'gasto'; const editando = !!f.id;
   const voltarPara = f.origem === 'receb' || (!editando && p.tipo === 'receber') ? '#/receber' : p.fixo ? '#/fixos' : p.gasto ? '#/inicio' : '#/inicio';
@@ -479,12 +502,20 @@ ${f.fixo ? '' : `<div class="field"><label for="data">Data</label><input id="dat
 </div>
 <section class="card" style="margin-top:13px;padding:18px 25px"><h2 class="label-sm" style="margin-bottom:12px">Categoria</h2>
 <div class="chips">${chips(cats.map((c) => [c, c]), 'cat')}</div></section>
+${f.fixo ? '' : `<section class="card" style="margin-top:13px;padding:14px 25px;display:flex;align-items:center;justify-content:space-between;gap:12px">
+<div><p style="font-size:15px">Parcelas</p><p id="parc-info" style="margin-top:2px;font-size:13px;font-weight:300" class="muted">${infoParcelas(f)}</p></div>
+<div style="display:flex;align-items:center;gap:6px">
+<button type="button" class="icon-btn cinza press" style="width:40px;height:40px;border-radius:15px" aria-label="Menos parcelas" data-act="parc" data-k="-1" ${Number(f.parcelas) <= 1 ? 'disabled' : ''}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+<span aria-live="polite" style="min-width:36px;text-align:center;font-size:15px;font-weight:500">${f.parcelas}x</span>
+<button type="button" class="icon-btn cinza press" style="width:40px;height:40px;border-radius:15px" aria-label="Mais parcelas" data-act="parc" data-k="1" ${Number(f.parcelas) >= 48 ? 'disabled' : ''}>${SVG.mais}</button>
+</div></section>`}
 <section class="card" style="margin-top:13px;padding:0 25px">
 ${f.origem ? '' : `<button type="button" role="checkbox" aria-checked="${f.fixo}" data-act="toggle" data-campo="fixo" style="width:100%;min-height:66px;border:0;background:none;padding:0;display:flex;align-items:center;gap:14px;text-align:left;cursor:pointer">
 <span style="width:24px;height:24px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;${f.fixo ? 'background:var(--azul)' : 'box-shadow:inset 0 0 0 1.5px #C4C4C4'}">${f.fixo ? '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.2l3.2 3.2L15 6.6" fill="none" stroke="#131313" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>' : ''}</span>
 <span><span style="display:block;font-size:15px">É um gasto fixo</span><span style="display:block;margin-top:2px;font-size:13px;font-weight:300" class="muted">Repete sozinho e entra em Fixos</span></span></button>`}
 ${f.fixo ? `<div style="${f.origem ? '' : 'border-top:1px solid var(--linha);'}padding:14px 0 20px">
-<div class="field" style="padding-top:0;border:0"><label for="dia">Dia do vencimento</label><input id="dia" data-field="dia" type="number" inputmode="numeric" min="1" max="31" value="${esc(f.dia)}"></div>
+<div class="field" style="padding-top:0;border:0"><label for="inicioData">Primeira cobrança</label><input id="inicioData" data-field="inicioData" type="date" value="${esc(f.inicioData)}"></div>
+<p style="margin:2px 0 0;font-size:13px;font-weight:300" class="muted" id="fixo-info">${infoFixo(f)}</p>
 <p style="margin:6px 0 10px;font-size:13px;font-weight:300" class="muted">Repete</p>
 <div class="chips">${chips(FREQ, 'freq')}</div>
 <p style="margin:16px 0 10px;font-size:13px;font-weight:300" class="muted">Até quando</p>
@@ -608,6 +639,7 @@ const ACOES = {
   mes: (el) => { S.ui.anSel = Math.max(0, Math.min(5, S.ui.anSel + Number(el.dataset.k))); render(); },
   'mes-sel': (el) => { S.ui.anSel = Number(el.dataset.i); render(); },
   set: (el) => { S.form[el.dataset.campo] = el.dataset.v; render(); },
+  parc: (el) => { S.form.parcelas = Math.max(1, Math.min(48, (Number(S.form.parcelas) || 1) + Number(el.dataset.k))); render(); },
   toggle: (el) => { S.form[el.dataset.campo] = !S.form[el.dataset.campo]; render(); },
   'cat-toggle': (el) => { const c = el.dataset.cat; const l = S.form.cats; S.form.cats = l.includes(c) ? l.filter((x) => x !== c) : l.concat(c); render(); },
   'cat-criar': () => { S.form.criando = true; render(); setTimeout(() => document.getElementById('novaCat')?.focus(), 0); },
@@ -665,15 +697,16 @@ const ACOES = {
       const desc = (f.desc || '').trim();
       if (!desc) { toast('Informe a descrição'); document.getElementById('desc')?.focus(); return; }
       if (f.fixo) {
-        const dia = Math.max(1, Math.min(31, parseInt(f.dia, 10) || 1));
+        if (!f.inicioData) { toast('Escolha a data da primeira cobrança'); return; }
         if (f.fimModo === 'data' && !f.fimData) { toast('Escolha a data do último pagamento'); return; }
-        const n = new Date();
+        if (f.fimModo === 'data' && f.fimData < f.inicioData) { toast('O último pagamento precisa ser depois da primeira cobrança'); return; }
+        const dia = Number(f.inicioData.slice(8, 10));
         t = 'fixos'; volta = rota().p.fixo ? '#/fixos' : '#/inicio';
-        row = { id: f.origem === 'fixo' ? f.id : uid(), valor: v, descricao: desc, categoria: f.cat, dia, freq: f.freq, inicio: f.inicio || (n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-01'), fim: f.fimModo === 'data' ? f.fimData : null, lembrete: !!f.lembrete };
+        row = { id: f.origem === 'fixo' ? f.id : uid(), valor: v, descricao: desc, categoria: f.cat, dia, freq: f.freq, inicio: f.inicioData, fim: f.fimModo === 'data' ? f.fimData : null, lembrete: !!f.lembrete };
       } else {
         if (!f.data) { toast('Escolha a data'); return; }
         t = 'gastos'; volta = '#/inicio';
-        row = { id: f.origem === 'gasto' ? f.id : uid(), valor: v, descricao: desc, categoria: f.cat, data: f.data };
+        row = { id: f.origem === 'gasto' ? f.id : uid(), valor: v, descricao: desc, categoria: f.cat, data: f.data, parcelas: Math.max(1, Math.min(48, Number(f.parcelas) || 1)) };
       }
     } else {
       const cliente = (f.cliente || '').trim();
@@ -695,7 +728,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   const el = e.target.closest('[data-field]'); if (!el) return;
   S.form[el.dataset.field] = el.value;
-  if (el.id === 'valor') el.style.width = Math.max(el.value.length, 4) * 0.56 + 'em';
+  if (el.id === 'valor') { el.style.width = Math.max(el.value.length, 4) * 0.56 + 'em'; const pi = document.getElementById('parc-info'); if (pi) pi.textContent = infoParcelas(S.form); }
+  if (el.id === 'inicioData') { const fi = document.getElementById('fixo-info'); if (fi) fi.textContent = infoFixo(S.form); }
 });
 document.addEventListener('submit', (e) => { e.preventDefault(); const b = document.querySelector('[data-act="auth"]'); if (b) ACOES.auth(b); });
 document.addEventListener('keydown', (e) => {

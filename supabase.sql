@@ -15,6 +15,7 @@ create table if not exists public.gastos (
   descricao text not null,
   categoria text not null,
   data date not null,
+  parcelas int not null default 1 check (parcelas between 1 and 48),
   criado_em timestamptz not null default now()
 );
 
