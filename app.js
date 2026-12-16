@@ -97,7 +97,7 @@ function backendLocal() {
 async function backendSupabase() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   try { Object.keys(localStorage).filter((k) => k.startsWith('sb-')).forEach((k) => localStorage.removeItem(k)); } catch {} // login não fica guardado no aparelho
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', lock: async (_nome, _espera, fn) => await fn() } });
   const ok = ({ data, error }) => { if (error) throw error; return data; };
   const volta = location.origin + location.pathname;
   return {
@@ -120,8 +120,9 @@ async function backendSupabase() {
       if (!perfil) { perfil = { id: user.id, nome: user.user_metadata?.nome || '', categorias: [] }; ok(await sb.from('perfis').insert(perfil)); }
       return { perfil, gastos: ok(g), fixos: ok(f), receb: ok(r) };
     },
-    async salvar(t, row) { return ok(await sb.from(TABELAS[t]).upsert(row).select().single()); },
-    async excluir(t, id) { ok(await sb.from(TABELAS[t]).delete().eq('id', id)); },
+    async garantirSessao() { const { data } = await sb.auth.getSession(); if (!data?.session) { const e = new Error('sem sessão'); e.semSessao = true; throw e; } },
+    async salvar(t, row) { await this.garantirSessao(); return ok(await sb.from(TABELAS[t]).upsert(row).select().single()); },
+    async excluir(t, id) { await this.garantirSessao(); ok(await sb.from(TABELAS[t]).delete().eq('id', id)); },
     async salvarPerfil(p) { const id = p.id || (await sb.auth.getUser()).data?.user?.id; ok(await sb.from('perfis').upsert({ id, nome: p.nome || '', categorias: p.categorias || [] })); }
   };
 }
@@ -193,22 +194,62 @@ function toast(msg, desfazer) {
   clearTimeout(toastT);
   toastT = setTimeout(() => { el.hidden = true; }, desfazer ? 5000 : 2600);
 }
+/* fila: o que ainda não chegou no servidor fica guardado no celular e é enviado depois */
+const FILA = 'fin-fila';
+const lerFila = () => { try { return JSON.parse(localStorage.getItem(FILA)) || []; } catch { return []; } };
+const gravarFila = (f) => { try { localStorage.setItem(FILA, JSON.stringify(f)); } catch {} };
+const donoAtual = () => S.sessao?.user?.id || '';
+function enfileirar(item) { const f = lerFila().filter((x) => !(x.t === item.t && (x.row?.id || x.id) === (item.row?.id || item.id))); f.push({ ...item, dono: donoAtual() }); gravarFila(f); }
+const comPrazo = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => { const e = new Error('tempo esgotado'); e.prazo = true; rej(e); }, ms))]);
+const erroDeLogin = (e) => e?.semSessao || e?.status === 401 || ['23502', '42501'].includes(String(e?.code || '')) || /JWT|jwt|token|PGRST30/.test(String(e?.message || e?.code || ''));
+const erroDeDados = (e) => /^(22|23)/.test(String(e?.code || '')) && !/^23502$/.test(String(e?.code || ''));
+async function enviar(item) {
+  return item.op === 'excluir' ? S.db.excluir(item.t, item.id) : S.db.salvar(item.t, item.row);
+}
+let sincronizando = false;
+async function sincronizar() {
+  if (sincronizando || !S.sessao || S.db?.modo !== 'supabase') return;
+  sincronizando = true;
+  try {
+    let f = lerFila(); let enviados = 0;
+    for (const item of f.filter((x) => x.dono === donoAtual())) {
+      try { await comPrazo(enviar(item), 15000); f = lerFila().filter((x) => x !== item && !(x.t === item.t && (x.row?.id || x.id) === (item.row?.id || item.id) && x.op === item.op)); gravarFila(f); enviados++; }
+      catch (e) { console.error(e); if (erroDeLogin(e)) bloquear('Sua sessão expirou. Entre de novo que eu termino de salvar.'); break; }
+    }
+    if (enviados) toast(enviados === 1 ? 'Lançamento pendente enviado' : enviados + ' lançamentos pendentes enviados');
+  } finally { sincronizando = false; }
+}
+function aplicarFilaNoEstado() {
+  for (const item of lerFila().filter((x) => x.dono === donoAtual())) {
+    if (item.op === 'excluir') S[item.t] = S[item.t].filter((x) => x.id !== item.id);
+    else { const i = S[item.t].findIndex((x) => x.id === item.row.id); if (i >= 0) S[item.t][i] = item.row; else S[item.t].push(item.row); }
+  }
+}
+async function executar(item, desfazerLocal) {
+  if (S.db.modo !== 'supabase') { try { await enviar(item); return 'ok'; } catch (e) { console.error(e); desfazerLocal(); render(); toast('Não foi possível salvar.'); return 'erro'; } }
+  try { await comPrazo(enviar(item), 15000); return 'ok'; }
+  catch (e) {
+    console.error(e);
+    if (erroDeDados(e)) { desfazerLocal(); render(); toast('Não deu para salvar: confira os campos.'); return 'erro'; }
+    enfileirar(item);
+    if (erroDeLogin(e)) { bloquear('Sua sessão expirou. Entre de novo que eu termino de salvar.'); return 'fila'; }
+    toast('Sem conexão agora: ficou guardado no celular e envio sozinho depois.');
+    return 'fila';
+  }
+}
 async function guardar(t, row) {
   const lista = S[t]; const i = lista.findIndex((x) => x.id === row.id);
   const antes = i >= 0 ? lista[i] : null;
   if (i >= 0) lista[i] = row; else lista.push(row);
   render();
-  try { await S.db.salvar(t, row); return true; } catch (e) {
-    console.error(e);
-    if (antes) lista[i] = antes; else S[t] = S[t].filter((x) => x.id !== row.id);
-    render(); toast('Não foi possível salvar. Verifique a internet.'); return false;
-  }
+  const r = await executar({ op: 'salvar', t, row }, () => { if (antes) S[t][S[t].findIndex((x) => x.id === row.id)] = antes; else S[t] = S[t].filter((x) => x.id !== row.id); });
+  return r === 'ok';
 }
 async function apagar(t, id) {
   const row = S[t].find((x) => x.id === id); if (!row) return;
   S[t] = S[t].filter((x) => x.id !== id); render();
-  try { await S.db.excluir(t, id); } catch (e) { console.error(e); S[t].push(row); render(); toast('Não foi possível excluir.'); return; }
-  toast('Lançamento excluído', () => guardar(t, row));
+  const r = await executar({ op: 'excluir', t, id }, () => { S[t].push(row); });
+  if (r !== 'erro') toast('Lançamento excluído', () => guardar(t, row));
 }
 
 /* ---------- peças ---------- */
@@ -610,19 +651,21 @@ const traduzErro = (e) => {
   if (/Email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
   if (/valid email|invalid format/i.test(m)) return 'Esse e-mail não parece válido.';
   if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere um minuto e tente de novo.';
-  if (/fetch|network/i.test(m)) return 'Sem conexão. Verifique a internet.';
+  if (/fetch|network|tempo esgotado/i.test(m)) return 'Sem conexão. Verifique a internet e tente de novo.';
   return 'Algo deu errado: ' + m;
 };
 
 const ultimoEmail = () => { try { return localStorage.getItem('fin-ultimo-email') || ''; } catch { return ''; } };
 const lembrarEmail = (e) => { try { localStorage.setItem('fin-ultimo-email', e); } catch {} };
-function bloquear() {
+function bloquear(aviso = '') {
   if (!S.sessao || S.db?.modo !== 'supabase') return;
   S.sessao = null; S.perfil = null; S.gastos = []; S.fixos = []; S.receb = [];
-  S.db.sair().catch(() => {});
-  S.formChave = null; S.form = {};
-  location.replace('#/entrar');
+  comPrazo(S.db.sair(), 5000).catch(() => {});
+  S.formChave = '#/entrar'; S.form = { email: ultimoEmail(), senha: '', nome: '', aviso };
+  location.replace('#/entrar'); render();
 }
+window.addEventListener('online', () => sincronizar());
+setInterval(() => { if (lerFila().length) sincronizar(); }, 30000);
 let saiuEm = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) saiuEm = Date.now();
@@ -633,6 +676,8 @@ async function aposLogin(sessao) {
   S.sessao = sessao;
   const dados = await S.db.carregar(sessao.user);
   Object.assign(S, dados);
+  aplicarFilaNoEstado();
+  setTimeout(sincronizar, 300);
   const pend = catsPendentes();
   if (pend && !S.perfil?.categorias?.length) {
     S.perfil = { ...S.perfil, categorias: pend };
@@ -686,7 +731,7 @@ const ACOES = {
     try {
       if (modo === 'esqueci') { await S.db.recuperarSenha(email); f.aviso = 'Se existir uma conta com esse e-mail, enviamos um link para criar uma senha nova.'; }
       else {
-        const res = modo === 'criar' ? await S.db.criarConta(f.nome.trim(), email, f.senha) : await S.db.entrar(email, f.senha);
+        const res = await comPrazo(modo === 'criar' ? S.db.criarConta(f.nome.trim(), email, f.senha) : S.db.entrar(email, f.senha), 20000);
         if (res?.session) { lembrarEmail(email); await aposLogin(res.session); S.enviando = false; location.replace('#/inicio'); return; }
         f.aviso = 'Conta criada! Enviamos um link de confirmação para ' + email + '. Confirme e depois entre por aqui.';
         f.senha = '';
