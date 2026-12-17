@@ -16,6 +16,7 @@ create table if not exists public.gastos (
   categoria text not null,
   data date not null,
   parcelas int not null default 1 check (parcelas between 1 and 48),
+  forma text,
   criado_em timestamptz not null default now()
 );
 
@@ -30,6 +31,7 @@ create table if not exists public.fixos (
   inicio date not null,
   fim date,
   lembrete boolean not null default true,
+  forma text,
   criado_em timestamptz not null default now()
 );
 

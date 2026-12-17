@@ -58,7 +58,7 @@ p,h1,h2{margin:0}
 .row .ic{width:46px;height:46px;border-radius:17px;background:var(--cinza-claro);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .row .tx{flex:1;min-width:0}
 .row .nome{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .sub{margin-top:2px;font-size:13px;font-weight:300;color:var(--cinza)}
+.row .sub{margin-top:2px;font-size:13px;font-weight:300;color:var(--cinza);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .val{font-size:13px;white-space:nowrap;align-self:flex-start;padding-top:4px}
 .vazio{padding:22px 0 24px;font-size:13px;font-weight:300;color:var(--cinza);text-align:center;line-height:1.5}
 
@@ -105,3 +105,13 @@ p,h1,h2{margin:0}
 .loading{height:100dvh;display:flex;align-items:center;justify-content:center;color:var(--cinza);font-size:13px}
 .erro{margin-top:12px;font-size:13px;color:#B42318;line-height:1.4}
 .aviso{margin-top:13px;padding:14px 20px;border-radius:23px;background:var(--azul-claro);font-size:13px;line-height:1.45}
+
+.pontos{display:flex;gap:16px;justify-content:center}
+.pontos span{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #1E1E1E;transition-property:background-color;transition-duration:120ms}
+.pontos span.cheio{background:#1E1E1E}
+.teclado{display:grid;grid-template-columns:repeat(3,76px);justify-content:center;gap:14px 26px}
+.teclado>span{width:76px;height:76px}
+.tecla{width:76px;height:76px;border:0;border-radius:50%;background:#FFFFFF;font-size:30px;font-weight:300;color:var(--texto);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,0.04)}
+.tecla.limpa{background:transparent;box-shadow:none}
+@keyframes tremer{0%,100%{translate:0 0}20%{translate:-10px 0}40%{translate:10px 0}60%{translate:-6px 0}80%{translate:6px 0}}
+.tremer{animation:tremer 400ms ease-out}
