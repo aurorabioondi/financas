@@ -597,14 +597,15 @@ ${comFace ? `<button type="button" class="tecla limpa press" data-act="face" ari
 function telaDesbloquear() {
   const r = lerRapido() || {}; const n = (S.form.codigo || '').length;
   return `<div class="screen intro"><div style="height:100%;padding:var(--topo) 25px var(--base);display:flex;flex-direction:column;align-items:center">
-<div style="margin-top:24px;width:60px;height:60px;border-radius:23px;background:var(--azul);display:flex;align-items:center;justify-content:center;font-size:30px" aria-hidden="true">${esc((r.nome || '·').charAt(0).toUpperCase())}</div>
+<div style="margin-top:16px;width:60px;height:60px;border-radius:23px;background:var(--azul);display:flex;align-items:center;justify-content:center;font-size:30px" aria-hidden="true">${esc((r.nome || '·').charAt(0).toUpperCase())}</div>
 <h1 style="margin-top:20px;font-size:28px;font-weight:300">Olá${r.nome ? ', ' + esc(r.nome) : ''}</h1>
 <p class="muted" style="margin-top:6px;font-size:15px;font-weight:300">${S.enviando ? 'Entrando…' : 'Digite seu código'}</p>
 <div style="margin-top:28px" class="${S.form.erroAnim && Date.now() - S.form.erroAnim < 600 ? 'tremer' : ''}">${pontos(n)}</div>
 <p class="erro" role="alert" style="min-height:20px;text-align:center">${esc(S.erro || '')}</p>
-<div style="flex:1"></div>
+<div style="height:36px"></div>
 ${teclado(!!r.faceId)}
-<button type="button" class="btn-link" style="margin-top:16px" data-act="entrar-senha">Entrar com a senha</button>
+<div style="flex:1;min-height:16px"></div>
+<button type="button" class="btn-link" style="margin-top:0" data-act="entrar-senha">Entrar com a senha</button>
 </div></div>`;
 }
 function telaCodigo(p) {
@@ -624,9 +625,10 @@ function telaCodigo(p) {
 <p class="muted" style="margin-top:8px;font-size:15px;font-weight:300;text-align:center">${f.primeiro ? 'Digite de novo para conferir' : 'Você vai usar para abrir o app'}</p>
 <div style="margin-top:28px" class="${f.erroAnim && Date.now() - f.erroAnim < 600 ? 'tremer' : ''}">${pontos(n)}</div>
 <p class="erro" role="alert" style="min-height:20px;text-align:center">${esc(S.erro || '')}</p>
-<div style="flex:1"></div>
+<div style="height:36px"></div>
 ${teclado(false)}
-${p.de === 'conta' ? '' : '<button type="button" class="btn-link" style="margin-top:16px" data-act="pular-codigo">Agora não</button>'}
+<div style="flex:1;min-height:16px"></div>
+${p.de === 'conta' ? '' : '<button type="button" class="btn-link" style="margin-top:0" data-act="pular-codigo">Agora não</button>'}
 </div></div>`;
 }
 function telaConta() {
@@ -829,10 +831,13 @@ async function aposLogin(sessao) {
   } else if (pend) localStorage.removeItem('fin-cats-pendentes');
 }
 
+function tocarTecla(el) { el.classList.remove('pressionada'); void el.offsetWidth; el.classList.add('pressionada'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('pressionada'), 180); }
+function atualizarPontos() { const pt = document.querySelector('.pontos'); if (pt) pt.outerHTML = pontos((S.form.codigo || '').length); const er = document.querySelector('.erro'); if (er) er.textContent = S.erro || ''; }
+document.addEventListener('touchstart', () => {}, { passive: true }); // ativa o efeito de toque no iPhone
 const ACOES = {
   ir: (el) => ir(el.dataset.href),
-  digito: (el) => { if (S.enviando) return; const c = (S.form.codigo || ''); if (c.length >= 6) return; S.form.codigo = c + el.dataset.d; S.erro = ''; render(); if (S.form.codigo.length === 6) setTimeout(codigoCompleto, 120); },
-  'apagar-digito': () => { S.form.codigo = (S.form.codigo || '').slice(0, -1); render(); },
+  digito: (el) => { if (S.enviando) return; const c = (S.form.codigo || ''); if (c.length >= 6) return; S.form.codigo = c + el.dataset.d; S.erro = ''; tocarTecla(el); atualizarPontos(); if (S.form.codigo.length === 6) setTimeout(codigoCompleto, 180); },
+  'apagar-digito': (el) => { S.form.codigo = (S.form.codigo || '').slice(0, -1); tocarTecla(el); atualizarPontos(); },
   face: async () => { try { if (await conferirFaceId()) await destravar(); } catch (e) { console.error(e); toast('Face ID não confirmado. Use o código.'); } },
   'entrar-senha': () => irParaSenha(),
   'pular-codigo': () => location.replace('#/inicio'),

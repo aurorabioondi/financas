@@ -109,9 +109,11 @@ p,h1,h2{margin:0}
 .pontos{display:flex;gap:16px;justify-content:center}
 .pontos span{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #1E1E1E;transition-property:background-color;transition-duration:120ms}
 .pontos span.cheio{background:#1E1E1E}
-.teclado{display:grid;grid-template-columns:repeat(3,76px);justify-content:center;gap:14px 26px}
+.teclado{display:grid;grid-template-columns:repeat(3,76px);justify-content:center;justify-items:center;align-items:center;gap:16px 28px}
 .teclado>span{width:76px;height:76px}
-.tecla{width:76px;height:76px;border:0;border-radius:50%;background:#FFFFFF;font-size:30px;font-weight:300;color:var(--texto);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,0.04)}
+.tecla{width:76px;height:76px;padding:0 0 2px;border:0;border-radius:50%;background:#FFFFFF;font-size:30px;font-weight:300;line-height:1;color:var(--texto);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,0.04);touch-action:manipulation;-webkit-user-select:none;user-select:none;transition-property:background-color,scale;transition-duration:180ms;transition-timing-function:cubic-bezier(0.2,0,0,1)}
+.tecla:active,.tecla.pressionada{background:var(--azul-claro);scale:0.92;transition-duration:60ms}
+.tecla.limpa:active,.tecla.limpa.pressionada{background:rgba(145,230,240,0.35)}
 .tecla.limpa{background:transparent;box-shadow:none}
 @keyframes tremer{0%,100%{translate:0 0}20%{translate:-10px 0}40%{translate:10px 0}60%{translate:-6px 0}80%{translate:6px 0}}
 .tremer{animation:tremer 400ms ease-out}
